@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.rifatul7156.split-workspaces",
+  "name": "Split Workspaces",
+  "version": "0.1.0",
+  "author": "rifatul7156",
+  "description": "Two-monitor workspace split for Omarchy: 1-5 on the left monitor, 6-10 on the right.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Workspaces.qml"
+  },
+  "barWidget": {
+    "displayName": "Split Workspaces",
+    "description": "Shows workspaces 1-5 on the left bar and 6-10 on the right bar",
+    "category": "Compositor",
+    "defaultSection": "left",
+    "allowMultiple": false
+  },
+  "license": "MIT"
+}
