@@ -4,7 +4,6 @@ Two monitors, one set of workspaces: **1-5 on the left monitor, 6-10 on the
 right one.** Omarchy 4.5 gives each monitor its own 1-10; this puts the global
 numbering back and splits it between the screens.
 
-
 ![Split Workspaces preview](preview.png)
 
 ## Requirements
@@ -14,6 +13,9 @@ numbering back and splits it between the screens.
 - `jq`
 
 ## Install
+
+Run both commands. The first installs the bar widget, and the second sets up
+Hyprland. The plugin does nothing useful without the second one.
 
     omarchy plugin add https://github.com/rifatul7156/omarchy-split-workspaces.git --enable
     bash ~/.config/omarchy/plugins/io.github.rifatul7156.split-workspaces/install.sh
