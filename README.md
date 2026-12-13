@@ -1,8 +1,13 @@
 # Split Workspaces
 
-Two monitors, one set of workspaces: **1-5 on the left monitor, 6-10 on the
-right one.** Omarchy 4.5 gives each monitor its own 1-10; this puts the global
-numbering back and splits it between the screens.
+Omarchy 4.5 gives each monitor its own workspaces 1-10, so `Super + 3` goes to
+the third workspace on whichever screen you're on. This plugin puts the global
+numbering back and splits it between your two screens:
+
+- **Left monitor:** workspaces 1-5
+- **Right monitor:** workspaces 6-10
+- **Keyboard:** `Super + 1..0` jumps to a workspace, and `Super + Shift + 1..0`
+  sends the focused window there.
 
 ![Split Workspaces preview](preview.png)
 
