@@ -4,10 +4,10 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$HERE/lib.sh"
+
 SRC="$HERE"
 HYPR="$HOME/.config/hypr"
-BEGIN="-- >>> split-workspaces (managed by install.sh) >>>"
-END="-- <<< split-workspaces <<<"
 
 usage() {
   echo "Usage: ./install.sh [--left NAME] [--right NAME] [--dry-run]"
@@ -32,7 +32,6 @@ done
 ID="$(jq -r .id "$SRC/manifest.json")"
 DEST="$HOME/.config/omarchy/plugins/$ID"
 
-
 # Detect the monitors, sorted left to right.
 if [ -z "$LEFT" ] || [ -z "$RIGHT" ]; then
   mapfile -t NAMES < <(hyprctl monitors -j | jq -r '[.[] | select(.disabled != true)] | sort_by(.x, .y) | .[].name')
@@ -49,30 +48,13 @@ echo "Right monitor: $RIGHT  (workspaces 6-10)"
 
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 
-# Replace (or add) a managed block at the end of a Hyprland file.
-apply_block() {
-  local file="$1" content="$2"
-  [ -f "$file" ] || { echo "Missing $file" >&2; exit 1; }
-  if grep -qF -- "$BEGIN" "$file" && ! grep -qF -- "$END" "$file"; then
-    echo "$file has a start marker but no end marker; fix it by hand first." >&2; exit 1
-  fi
-  if [ "$DRY" = 1 ]; then echo "[dry-run] would update $file"; return; fi
-  [ -f "$file.bak.split-workspaces" ] || cp "$file" "$file.bak.split-workspaces"
-  sed -i "\|$BEGIN|,\|$END|d" "$file"
-  { printf '\n%s\n' "$BEGIN"; printf '%s\n' "$content"; printf '%s\n' "$END"; } >> "$file"
-}
+MON_FILE="$HYPR/monitors.lua"
+BIND_FILE="$HYPR/bindings.lua"
 
-# 1. The bar widget, with this machine's monitor names filled in.
-if [ "$HERE" = "$DEST" ]; then
-  echo "Plugin already in place at $DEST"
-elif [ "$DRY" = 1 ]; then
-  echo "[dry-run] would install plugin $ID to $DEST"
-else
-  mkdir -p "$DEST"
-  cp "$SRC/manifest.json" "$SRC/Workspaces.qml" "$DEST/"
-fi
+# 1. Check both Hyprland files before changing anything.
+require_valid "$MON_FILE" || exit 1
+require_valid "$BIND_FILE" || exit 1
 
-# 2. Hyprland: stop per-monitor renumbering and pin the workspaces.
 MON_BLOCK=$(cat <<LUA
 -- Global workspace numbers: 1-5 on $LEFT, 6-10 on $RIGHT.
 -- Stops Omarchy renumbering workspaces into per-monitor blocks (recheck after updates).
@@ -100,17 +82,41 @@ end
 LUA
 )
 
-apply_block "$HYPR/monitors.lua" "$MON_BLOCK"
-apply_block "$HYPR/bindings.lua" "$BIND_BLOCK"
+# 2. Build the complete new files next to the live ones. Nothing live changes yet.
+if [ "$DRY" != 1 ]; then
+  stage_file "$MON_FILE" "$MON_BLOCK";   MON_NEW="$STAGED"
+  stage_file "$BIND_FILE" "$BIND_BLOCK"; BIND_NEW="$STAGED"
+fi
 
-# 3. Switch the bar over.
+# 3. The bar widget.
+if [ "$HERE" = "$DEST" ]; then
+  echo "Plugin already in place at $DEST"
+elif [ "$DRY" = 1 ]; then
+  echo "[dry-run] would install plugin $ID to $DEST"
+else
+  mkdir -p "$DEST"
+  cp "$SRC/manifest.json" "$SRC/Workspaces.qml" "$DEST/"
+fi
+
+# 4. Replace the live Hyprland files, keeping a one-time backup of each.
+if [ "$DRY" = 1 ]; then
+  echo "[dry-run] would update $MON_FILE"
+  echo "[dry-run] would update $BIND_FILE"
+else
+  backup_once "$MON_FILE"
+  backup_once "$BIND_FILE"
+  commit_staged "$MON_FILE" "$MON_NEW"
+  commit_staged "$BIND_FILE" "$BIND_NEW"
+fi
+
+# 5. Switch the bar over.
 run omarchy plugin disable omarchy.workspaces || true
 run omarchy-shell shell rescanPlugins
 run omarchy plugin enable "$ID" --section left
 run hyprctl reload
 run omarchy-restart-shell
 
-# 4. Move windows left on workspaces above 10 (from per-monitor numbering) down to the same slot.
+# 6. Move windows left on workspaces above 10 (from per-monitor numbering) down to the same slot.
 if [ "$DRY" != 1 ]; then
   sleep 1
   hyprctl clients -j | jq -r '.[] | select(.workspace.id > 10) | "\(.address) \(.workspace.id)"' | while read -r addr id; do

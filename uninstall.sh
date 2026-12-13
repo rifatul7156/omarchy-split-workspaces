@@ -3,9 +3,10 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$HERE/lib.sh"
+
 HYPR="$HOME/.config/hypr"
-BEGIN="-- >>> split-workspaces (managed by install.sh) >>>"
-END="-- <<< split-workspaces <<<"
+FILES=("$HYPR/monitors.lua" "$HYPR/bindings.lua")
 
 for cmd in jq hyprctl omarchy; do
   command -v "$cmd" >/dev/null || { echo "Missing required command: $cmd" >&2; exit 1; }
@@ -13,12 +14,26 @@ done
 
 ID="$(jq -r .id "$HERE/manifest.json")"
 
-for name in monitors.lua bindings.lua; do
-  file="$HYPR/$name"
-  if [ -f "$file" ] && grep -qF -- "$BEGIN" "$file"; then
-    sed -i "\|$BEGIN|,\|$END|d" "$file"
-    echo "Removed the managed block from $file"
+# 1. Check both files before changing anything.
+for f in "${FILES[@]}"; do
+  if [ -f "$f" ]; then
+    require_valid "$f" || exit 1
   fi
+done
+
+# 2. Build a copy of each file that has a block, without the block.
+TARGETS=(); STAGES=()
+for f in "${FILES[@]}"; do
+  if [ -f "$f" ] && [ "$(block_state "$f")" != none ]; then
+    stage_file "$f"
+    TARGETS+=("$f"); STAGES+=("$STAGED")
+  fi
+done
+
+# 3. Replace the live files.
+for i in "${!TARGETS[@]}"; do
+  commit_staged "${TARGETS[$i]}" "${STAGES[$i]}"
+  echo "Removed the managed block from ${TARGETS[$i]}"
 done
 
 omarchy plugin remove "$ID" || true
