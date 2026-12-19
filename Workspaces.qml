@@ -51,6 +51,11 @@ BarWidget {
   }
   readonly property string monitorName: root.monitor ? root.monitor.name : ""
 
+  // Half installed until install.sh has added its marked block to monitors.lua.
+  readonly property string pluginId: "io.github.rifatul7156.split-workspaces"
+  readonly property string setupMarker: "split-workspaces (managed by install.sh)"
+  property bool setupDone: true
+
   // Connector -> block, from the file Hyprland keeps them in.
   property var blocks: ({})
 
@@ -255,13 +260,32 @@ BarWidget {
     function refresh(): void { root.broadcast("refresh") }
   }
 
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/hypr/monitors.lua"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.setupDone = text().indexOf(root.setupMarker) !== -1
+    onLoadFailed: root.setupDone = false
+  }
+
+  // Opens a terminal that runs install.sh, which says what it will change and
+  // asks before it does anything.
+  function runSetup() {
+    if (!root.bar) return
+    var script = "$HOME/.config/omarchy/plugins/" + root.pluginId + "/install.sh"
+    var inner = "bash \"" + script + "\"; echo; read -r -p 'Press Enter to close ' _"
+    root.bar.run("uwsm app -- xdg-terminal-exec -e bash -c " + Util.shellQuote(inner))
+  }
+
   readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
 
-  implicitWidth: grid.implicitWidth + trailingGap
-  implicitHeight: grid.implicitHeight
+  implicitWidth: (root.setupDone ? grid.implicitWidth : setupButton.implicitWidth) + trailingGap
+  implicitHeight: root.setupDone ? grid.implicitHeight : setupButton.implicitHeight
 
   GridLayout {
     id: grid
+    visible: root.setupDone
     anchors.fill: parent
     anchors.rightMargin: root.trailingGap
     columns: root.vertical ? 1 : root.workspaceIds().length
@@ -286,7 +310,7 @@ BarWidget {
         Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
 
         bar: root.bar
-        text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
+        text: shown ? root.modeGlyph(root.activeMode) : String(slot)
         opacity: occupied || shown ? 1 : 0.5
         horizontalMargin: 6
         verticalPadding: 6
@@ -300,4 +324,19 @@ BarWidget {
       }
     }
   }
+  WidgetButton {
+    id: setupButton
+    visible: !root.setupDone
+    anchors.fill: parent
+    anchors.rightMargin: root.trailingGap
+
+    bar: root.bar
+    text: root.vertical ? "󰒓" : "󰒓  Finish setup"
+    horizontalMargin: 6
+    verticalPadding: 6
+    fixedWidth: root.vertical ? root.barSize : Style.space(70)
+    fixedHeight: root.barSize
+    onPressed: function() { root.runSetup() }
+  }
 }
+

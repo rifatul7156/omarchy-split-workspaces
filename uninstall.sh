@@ -42,3 +42,4 @@ hyprctl reload
 omarchy-restart-shell
 
 echo "Done. Backups of your Hyprland files, if you want them, are the *.bak.split-workspaces files in $HYPR"
+

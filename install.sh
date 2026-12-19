@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Split workspaces for two-monitor Omarchy 4.5+: left monitor 1-5, right monitor 6-10.
-# Usage: ./install.sh [--left NAME] [--right NAME] [--dry-run]
+# Usage: ./install.sh [--left NAME] [--right NAME] [--dry-run] [--yes]
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,16 +10,17 @@ SRC="$HERE"
 HYPR="$HOME/.config/hypr"
 
 usage() {
-  echo "Usage: ./install.sh [--left NAME] [--right NAME] [--dry-run]"
+  echo "Usage: ./install.sh [--left NAME] [--right NAME] [--dry-run] [--yes]"
   echo "  Monitors are detected automatically (left-most gets 1-5, next gets 6-10)."
 }
 
-LEFT=""; RIGHT=""; DRY=0
+LEFT=""; RIGHT=""; DRY=0; YES=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --left)  LEFT="${2:?--left needs a monitor name}"; shift 2 ;;
     --right) RIGHT="${2:?--right needs a monitor name}"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    -y|--yes) YES=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
   esac
@@ -54,6 +55,27 @@ BIND_FILE="$HYPR/bindings.lua"
 # 1. Check both Hyprland files before changing anything.
 require_valid "$MON_FILE" || exit 1
 require_valid "$BIND_FILE" || exit 1
+
+# Ask before changing anything, unless --yes or --dry-run, or there is no terminal to ask on.
+if [ "$DRY" != 1 ] && [ "$YES" != 1 ] && { [ -t 0 ] || [ "${SPLIT_WS_ASK:-0}" = 1 ]; }; then
+  cat <<MSG
+
+This will:
+  - add a marked block to $MON_FILE
+    (pins workspaces 1-5 to $LEFT and 6-10 to $RIGHT)
+  - add a marked block to $BIND_FILE
+    (Super + 1..0 and Super + Shift + 1..0)
+  - back up both files once, as *.bak.split-workspaces
+  - switch the bar from omarchy.workspaces to this plugin and reload Hyprland
+
+Undo any time with: bash $HERE/uninstall.sh
+MSG
+  read -r -p "Proceed? [y/N] " answer || answer=""
+  case "$answer" in
+    y|Y|yes|YES) ;;
+    *) echo "Cancelled. Nothing was changed."; exit 1 ;;
+  esac
+fi
 
 MON_BLOCK=$(cat <<LUA
 -- Global workspace numbers: 1-5 on $LEFT, 6-10 on $RIGHT.
@@ -95,7 +117,7 @@ elif [ "$DRY" = 1 ]; then
   echo "[dry-run] would install plugin $ID to $DEST"
 else
   mkdir -p "$DEST"
-  cp "$SRC/manifest.json" "$SRC/Workspaces.qml" "$DEST/"
+  cp "$SRC/manifest.json" "$SRC/Workspaces.qml" "$SRC/install.sh" "$SRC/lib.sh" "$SRC/uninstall.sh" "$DEST/"
 fi
 
 # 4. Replace the live Hyprland files, keeping a one-time backup of each.
@@ -114,7 +136,6 @@ run omarchy plugin disable omarchy.workspaces || true
 run omarchy-shell shell rescanPlugins
 run omarchy plugin enable "$ID" --section left
 run hyprctl reload
-run omarchy-restart-shell
 
 # 6. Move windows left on workspaces above 10 (from per-monitor numbering) down to the same slot.
 if [ "$DRY" != 1 ]; then
@@ -127,3 +148,6 @@ if [ "$DRY" != 1 ]; then
 fi
 
 echo "Done. Check with: hyprctl workspaces | grep -E '^workspace'"
+echo "Restarting the bar to finish..."
+run omarchy-restart-shell
+

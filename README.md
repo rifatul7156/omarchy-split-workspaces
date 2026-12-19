@@ -1,71 +1,132 @@
 # Split Workspaces
 
-Omarchy 4.5 gives each monitor its own workspaces 1-10, so `Super + 3` goes to
-the third workspace on whichever screen you're on. This plugin puts the global
-numbering back and splits it between your two screens:
+**A simple way to organize workspaces across two monitors in Omarchy.**
 
-- **Left monitor:** workspaces 1-5
-- **Right monitor:** workspaces 6-10
-- **Keyboard:** `Super + 1..0` jumps to a workspace, and `Super + Shift + 1..0`
-  sends the focused window there.
+Omarchy 4.5+ gives each monitor its own workspaces numbered 1–10. This plugin brings back global workspace numbering and divides the workspaces between your two monitors.
+
+- **Left monitor:** Workspaces 1–5
+- **Right monitor:** Workspaces 6–10
 
 ![Split Workspaces preview](preview.png)
 
+## Features
+
+- Global workspace numbering across two monitors.
+- Workspaces 1–5 on the left monitor and 6–10 on the right.
+- Automatic monitor detection with optional manual selection.
+- Safe installation and clean uninstallation.
+
 ## Requirements
 
-- Omarchy 4.5 or newer (Hyprland with the Lua config, Quickshell shell)
-- Exactly two monitors
+- Omarchy 4.5 or newer
+- Two connected monitors
 - `jq`
 
-## Install
+## Installation
 
-Run both commands. The first installs the bar widget, and the second sets up
-Hyprland. The plugin does nothing useful without the second one.
+Install the plugin using Omarchy's plugin manager:
 
-    omarchy plugin add https://github.com/rifatul7156/omarchy-split-workspaces.git --enable
-    bash ~/.config/omarchy/plugins/io.github.rifatul7156.split-workspaces/install.sh
+```bash
+omarchy plugin add https://github.com/rifatul7156/omarchy-split-workspaces.git --enable
+```
 
-The first command installs the bar widget. The second one sets up Hyprland: it
-detects your monitors (left-most gets 1-5, the next gets 6-10), pins each
-workspace to its monitor, rebinds `Super + 1..0`, and swaps this widget in for
-the stock one.
+Each bar then shows a **Finish setup** button. Click it: a terminal opens, lists
+exactly what will change, and asks `Proceed? [y/N]`. Nothing in your Hyprland
+config is touched until you answer `y`, and `n` leaves everything as it was.
 
-Preview what the script would do with `--dry-run`. To choose the monitors
-yourself (stacked screens, say):
+## How it works
 
-    bash install.sh --left HDMI-A-1 --right DP-1
+Each bar shows only its own monitor's workspaces. `Super + 1..0` jumps to
+workspaces 1–10 (`Super + 0` is workspace 10), and `Super + Shift + 1..0` sends
+the focused window there. The active workspace on each bar shows its layout
+(square, circle or triangle); click it to cycle the layout.
 
-Run `hyprctl monitors` to see your monitor names.
+## Advanced options
 
-## Usage
+Most people can skip this section. If you'd rather not use the button, you can
+run the installer yourself:
 
-`Super + 1..0` go to workspaces 1-10, and `Super + Shift + 1..0` move the
-focused window there. Each bar shows only its own monitor's workspaces. Click a
-workspace to go to it, or click the active one to cycle its layout.
+```bash
+bash ~/.config/omarchy/plugins/io.github.rifatul7156.split-workspaces/install.sh
+```
 
-## What the installer changes
+The installer supports these options:
 
-- Adds a marked block to `~/.config/hypr/monitors.lua`: pins each workspace to
-  its monitor and turns off Omarchy's per-monitor renumbering.
-- Adds a marked block to `~/.config/hypr/bindings.lua`: the number-key bindings.
-- Backs up both files once, as `*.bak.split-workspaces`.
-- Moves windows left on workspaces above 10 down to the matching slot.
+| Option | Description |
+|---|---|
+| `--dry-run` | Preview the changes without modifying anything. |
+| `--yes` | Skip the confirmation prompt. |
+| `--left NAME` | Manually specify the left monitor. |
+| `--right NAME` | Manually specify the right monitor. |
 
-Running it again replaces its own blocks and never adds a second.
+To see your monitor names, run:
+
+```bash
+hyprctl monitors
+```
+
+For example, to select your monitors manually (example names, use your own):
+
+```bash
+bash ~/.config/omarchy/plugins/io.github.rifatul7156.split-workspaces/install.sh --left HDMI-A-1 --right DP-1
+```
+
+By default, the left-most monitor receives workspaces 1–5, and the next monitor receives workspaces 6–10.
+
+## Uninstallation
+
+To remove the plugin, run:
+
+```bash
+bash ~/.config/omarchy/plugins/io.github.rifatul7156.split-workspaces/uninstall.sh
+```
+
+The uninstaller:
+
+- Removes the plugin's configuration blocks from Hyprland.
+- Removes the plugin.
+- Restores Omarchy's own workspaces widget.
+- Leaves your other custom configuration untouched.
+
+## What does the installer change?
+
+The installer makes only the changes needed for the plugin to work.
+
+**1. `~/.config/hypr/monitors.lua`**
+
+Adds a marked configuration block to assign workspaces 1–5 and 6–10 to their respective monitors and disable Omarchy's per-monitor workspace renumbering.
+
+**2. `~/.config/hypr/bindings.lua`**
+
+Adds a marked configuration block for the global workspace keyboard shortcuts.
+
+**3. Configuration backups**
+
+Before making changes, the installer creates a backup of each configuration file:
+
+```text
+monitors.lua.bak.split-workspaces
+bindings.lua.bak.split-workspaces
+```
+
+Existing backups are not overwritten. The uninstaller doesn't restore them: it only removes its own blocks.
+
+**4. Existing windows**
+
+Windows left on workspaces above 10 (from Omarchy's per-monitor numbering) are moved to the matching workspace between 1 and 10.
+
+**5. Safe reinstallation**
+
+Running the installer again replaces the plugin's existing configuration blocks instead of creating duplicates.
+
+If a configuration marker is missing or duplicated, the installer and uninstaller stop without making changes.
 
 ## Good to know
 
-- If you plug a monitor into a different port, run `install.sh` again.
-- The block in `monitors.lua` overrides an Omarchy internal
-  (`o.workspaces.reconcile`). Check your workspaces after `omarchy update`.
-
-## Remove
-
-    bash ~/.config/omarchy/plugins/io.github.rifatul7156.split-workspaces/uninstall.sh
-
-This removes the two Hyprland blocks, removes the plugin and brings back
-Omarchy's own workspaces widget.
+- If you connect a monitor to a different port or change your monitor arrangement, run the installer again.
+- The plugin overrides part of Omarchy's internal workspace reconciliation behavior (`o.workspaces.reconcile`).
+- After an Omarchy update, check that workspace assignments are still working as expected.
 
 ## License
 
-MIT
+This project is licensed under the [MIT License](LICENSE).

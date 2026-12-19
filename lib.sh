@@ -111,3 +111,4 @@ commit_staged() { mv -f -- "$2" "$(real_path "$1")"; }
 backup_once() {
   [ -e "$1.bak.split-workspaces" ] || cp -p -- "$1" "$1.bak.split-workspaces"
 }
+

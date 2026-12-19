@@ -35,7 +35,7 @@ snapshot() { cp "$HYPR/monitors.lua" "$T/snap/monitors.lua"; cp "$HYPR/bindings.
 unchanged() { cmp -s "$HYPR/monitors.lua" "$T/snap/monitors.lua" && cmp -s "$HYPR/bindings.lua" "$T/snap/bindings.lua"; }
 no_leftovers() { ! ls "$HYPR"/.*.split-workspaces.* >/dev/null 2>&1; }
 no_backups() { [ ! -e "$HYPR/monitors.lua.bak.split-workspaces" ] && [ ! -e "$HYPR/bindings.lua.bak.split-workspaces" ]; }
-do_install()   { bash "$HERE/install.sh" --left A --right B >/dev/null 2>&1; }
+do_install()   { bash "$HERE/install.sh" --left A --right B </dev/null >/dev/null 2>&1; }
 do_uninstall() { bash "$HERE/uninstall.sh" >/dev/null 2>&1; }
 
 say "install, then uninstall: the original comes back and lines added after the block stay"
@@ -126,5 +126,21 @@ check test -L "$HYPR/monitors.lua"
 check grep -qxF -- "$BEGIN" "$T/dotfiles/monitors.lua"
 
 echo
+say "install asks first: declining changes nothing, accepting installs, --yes skips the question"
+ask_install() { printf '%s\n' "$1" | SPLIT_WS_ASK=1 bash "$HERE/install.sh" --left A --right B >/dev/null 2>&1; }
+yes_install() { SPLIT_WS_ASK=1 bash "$HERE/install.sh" --yes --left A --right B </dev/null >/dev/null 2>&1; }
+reset; snapshot
+check fails ask_install n
+check unchanged
+check no_backups
+check fails ask_install ""
+check unchanged
+reset
+check ask_install y
+check grep -qxF -- "$BEGIN" "$HYPR/monitors.lua"
+reset
+check yes_install
+check grep -qxF -- "$BEGIN" "$HYPR/bindings.lua"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
